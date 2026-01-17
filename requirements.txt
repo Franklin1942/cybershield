@@ -1,0 +1,9 @@
+fastapi>=0.95.0
+uvicorn
+python-dotenv==0.19.0
+firebase-admin==5.2.0
+numpy
+pandas
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.5
