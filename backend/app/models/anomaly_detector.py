@@ -1,4 +1,3 @@
-# backend/app/models/anomaly_detector.py
 import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
@@ -15,16 +14,21 @@ class AnomalyDetector:
         )
         self.scaler = StandardScaler()
         self.is_trained = False
-        
+        self.score_min = 0.0
+        self.score_max = 1.0
+
     def train(self, X: np.ndarray):
         """Train the anomaly detection model"""
         X_scaled = self.scaler.fit_transform(X)
         self.model.fit(X_scaled)
+        raw_scores = -self.model.score_samples(X_scaled)
+        self.score_min = float(np.percentile(raw_scores, 1))
+        self.score_max = float(np.percentile(raw_scores, 99))
         self.is_trained = True
         return self
     
     def detect_anomaly(self, features: dict) -> float:
-        """Detect if the given features are anomalous"""
+        """Return an anomaly score between 0 (normal) and 1 (highly anomalous)"""
         if not self.is_trained:
             # If not trained, return a random score (for demo purposes)
             return np.random.uniform(0, 1)
@@ -37,21 +41,27 @@ class AnomalyDetector:
             'is_weekend', 
             'hour_of_day'
         ]
-        X = np.array([[features[key] for key in feature_order]])
-        
-        # Scale features
+        X = np.array([[float(features[key]) for key in feature_order]])
+
         X_scaled = self.scaler.transform(X)
-        
-        # Get anomaly score (the lower, the more anomalous)
-        score = -self.model.score_samples(X_scaled)  # Convert to positive (higher = more anomalous)
-        return float(score[0])
+
+        # score_samples is higher for normal points, so negate it
+        raw_score = float(-self.model.score_samples(X_scaled)[0])
+        span = self.score_max - self.score_min
+        if span <= 0:
+            return 0.0
+        return float(np.clip((raw_score - self.score_min) / span, 0.0, 1.0))
     
     def save_model(self, path: str):
         """Save the trained model and scaler"""
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        directory = os.path.dirname(path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
         joblib.dump({
             'model': self.model,
-            'scaler': self.scaler
+            'scaler': self.scaler,
+            'score_min': self.score_min,
+            'score_max': self.score_max
         }, path)
     
     def load_model(self, path: str):
@@ -59,18 +69,20 @@ class AnomalyDetector:
         data = joblib.load(path)
         self.model = data['model']
         self.scaler = data['scaler']
+        self.score_min = data.get('score_min', 0.0)
+        self.score_max = data.get('score_max', 1.0)
         self.is_trained = True
         return self
 
-# Generate some training data for the demo
+# Training data representing normal (non-suspicious) traffic
 def generate_training_data(n_samples=1000):
-    np.random.seed(42)
+    rng = np.random.default_rng(42)
     X = np.column_stack([
-        np.random.poisson(5, n_samples),  # request_count
-        np.random.poisson(0.2, n_samples),  # login_attempts
-        np.random.randint(1, 6, n_samples),  # unique_pages
-        np.random.randint(0, 2, n_samples),  # is_weekend
-        np.random.randint(0, 24, n_samples)  # hour_of_day
+        rng.integers(1, 21, n_samples),  # request_count
+        rng.binomial(1, 0.3, n_samples),  # login_attempts
+        rng.integers(1, 4, n_samples),  # unique_pages
+        rng.integers(0, 2, n_samples),  # is_weekend
+        rng.integers(0, 24, n_samples)  # hour_of_day
     ])
     return X
 

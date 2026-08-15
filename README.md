@@ -21,9 +21,27 @@ An AI-powered cybersecurity system that helps students and small website owners 
 
 ### Prerequisites
 
-- Python 3.8+
+- Python 3.10+
 - Node.js 16+
 - npm or yarn
+
+### Project Structure
+
+```
+backend/
+  main.py                      # uvicorn entrypoint
+  requirements.txt
+  .env.example
+  app/
+    main.py                    # FastAPI app: /api/health, /api/logs, /api/stats, /ws
+    models/anomaly_detector.py # Isolation Forest anomaly scoring
+    services/data_simulator.py # Simulated traffic generator
+    services/firebase_services.py # Optional Firestore persistence
+frontend/
+  public/index.html
+  src/{index.js,App.js,theme.js}
+  package.json
+```
 
 ### Backend Setup
 
@@ -46,11 +64,23 @@ An AI-powered cybersecurity system that helps students and small website owners 
    pip install -r requirements.txt
    ```
 
-4. **Run the backend server:**
+4. **Configure environment variables (optional):**
+   ```bash
+   cp .env.example .env
+   ```
+
+5. **Run the backend server:**
    ```bash
    python main.py
    ```
-   The server will be running at `http://127.0.0.1:8000`.
+   The server runs at `http://127.0.0.1:8000` (interactive API docs at `/docs`)
+   and streams simulated activity over the WebSocket at `ws://127.0.0.1:8000/ws`.
+
+### Firebase (optional)
+
+Firestore persistence is disabled unless credentials are provided. To enable it,
+set `FIREBASE_CREDENTIALS_JSON` to the contents of a service account key, or put
+the key file at `backend/firebase-credentials.json`. Never commit that file.
 
 ### Frontend Setup
 
@@ -64,7 +94,12 @@ An AI-powered cybersecurity system that helps students and small website owners 
    npm install
    ```
 
-3. **Run the frontend development server:**
+3. **Configure the backend URL (optional):**
+   ```bash
+   cp .env.example .env.local   # defaults to ws://localhost:8000/ws
+   ```
+
+4. **Run the frontend development server:**
    ```bash
    npm start
    ```

@@ -1,10 +1,11 @@
-# backend/app/services/firebase_services.py
-import firebase_admin
-from firebase_admin import credentials, firestore, messaging
-from typing import Dict, List, Optional
 import json
 import os
-from datetime import datetime
+from typing import Dict, List, Optional
+
+import firebase_admin
+from firebase_admin import credentials, firestore, messaging
+
+DEFAULT_CREDENTIALS_FILE = os.getenv("FIREBASE_CREDENTIALS_FILE", "firebase-credentials.json")
 
 class FirebaseService:
     _instance = None
@@ -16,27 +17,34 @@ class FirebaseService:
         return cls._instance
 
     def __init__(self):
-        if not self._initialized:
-            # Initialize Firebase Admin SDK
-            try:
-                # Try to get the Firebase credentials from environment variable
-                cred_json = os.getenv('FIREBASE_CREDENTIALS_JSON')
-                if cred_json:
-                    cred_dict = json.loads(cred_json)
-                    cred = credentials.Certificate(cred_dict)
-                else:
-                    # Fallback to service account key file
-                    cred = credentials.Certificate('firebase-credentials.json')
-                
-                firebase_admin.initialize_app(cred)
-                self.db = firestore.client()
-                self._initialized = True
-            except Exception as e:
-                print(f"Error initializing Firebase: {e}")
-                raise
+        if self._initialized:
+            return
+        self._initialized = True
+        self.db = None
+
+        cred_json = os.getenv('FIREBASE_CREDENTIALS_JSON')
+        if not cred_json and not os.path.exists(DEFAULT_CREDENTIALS_FILE):
+            print("Firebase credentials not configured; persistence is disabled.")
+            return
+
+        try:
+            if cred_json:
+                cred = credentials.Certificate(json.loads(cred_json))
+            else:
+                cred = credentials.Certificate(DEFAULT_CREDENTIALS_FILE)
+            firebase_admin.initialize_app(cred)
+            self.db = firestore.client()
+        except Exception as e:
+            print(f"Error initializing Firebase, persistence is disabled: {e}")
+
+    @property
+    def enabled(self) -> bool:
+        return self.db is not None
 
     def save_activity_log(self, log_data: Dict) -> str:
         """Save activity log to Firestore"""
+        if not self.enabled:
+            return ""
         try:
             doc_ref = self.db.collection('activity_logs').document()
             log_data['timestamp'] = firestore.SERVER_TIMESTAMP
@@ -48,6 +56,8 @@ class FirebaseService:
 
     def get_recent_logs(self, limit: int = 50) -> List[Dict]:
         """Get recent activity logs"""
+        if not self.enabled:
+            return []
         try:
             logs_ref = self.db.collection('activity_logs')
             logs = logs_ref.order_by('timestamp', direction='DESCENDING').limit(limit).stream()
@@ -58,6 +68,8 @@ class FirebaseService:
 
     def send_alert_notification(self, title: str, body: str, data: Optional[Dict] = None, token: Optional[str] = None):
         """Send a push notification alert"""
+        if not self.enabled:
+            return None
         try:
             message = messaging.Message(
                 notification=messaging.Notification(
@@ -75,6 +87,8 @@ class FirebaseService:
 
     def get_risk_stats(self) -> Dict:
         """Get risk statistics from the database"""
+        if not self.enabled:
+            return {'high_risk': 0, 'medium_risk': 0, 'low_risk': 0, 'total': 0}
         try:
             # Get counts for different risk levels
             high_risk = self.db.collection('activity_logs')\

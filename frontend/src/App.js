@@ -1,4 +1,3 @@
-// frontend/src/App.js
 import React, { useState, useEffect } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import theme from './theme';
@@ -26,6 +25,17 @@ import {
   Legend,
 } from 'chart.js';
 
+const WS_URL = process.env.REACT_APP_WS_URL || 'ws://localhost:8000/ws';
+
+const SEVERITY_BY_RISK = {
+  high: 'error',
+  medium: 'warning',
+  low: 'success',
+};
+
+const severityFor = (riskLevel) =>
+  SEVERITY_BY_RISK[String(riskLevel).toLowerCase()] || 'info';
+
 // Register ChartJS components
 ChartJS.register(
   CategoryScale,
@@ -48,7 +58,7 @@ function App() {
 
   useEffect(() => {
     // Connect to WebSocket
-    const ws = new WebSocket('ws://localhost:8000/ws');
+    const ws = new WebSocket(WS_URL);
     
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
@@ -113,6 +123,7 @@ function App() {
 
   const chartOptions = {
     responsive: true,
+    maintainAspectRatio: false,
     plugins: {
       legend: {
         position: 'top',
@@ -230,14 +241,14 @@ function App() {
                 {logs.map((log, index) => (
                   <Alert
                     key={index}
-                    severity={log.risk_level.toLowerCase()}
+                    severity={severityFor(log.risk_level)}
                     sx={{
                       mb: 1,
                       backgroundColor: log.is_suspicious ? 'rgba(255, 0, 255, 0.1)' : 'rgba(0, 255, 0, 0.1)',
                       border: `1px solid ${log.is_suspicious ? theme.palette.secondary.main : theme.palette.success.main}`,
                     }}
                     iconMapping={{
-                      high: <ReportProblem />,
+                      error: <ReportProblem />,
                     }}
                   >
                     <AlertTitle>
@@ -260,7 +271,7 @@ function App() {
                   alerts.map(alert => (
                     <Alert
                       key={alert.id}
-                      severity={alert.riskLevel.toLowerCase()}
+                      severity={severityFor(alert.riskLevel)}
                       sx={{ mb: 1 }}
                     >
                       <AlertTitle>Threat Detected</AlertTitle>
