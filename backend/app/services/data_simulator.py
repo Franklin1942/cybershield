@@ -1,13 +1,11 @@
-# backend/app/services/data_simulator.py
 import random
 import datetime
-import numpy as np
-from typing import Dict, List
-from ..models.anomaly_detector import AnomalyDetector
+from typing import Dict
+from ..models.anomaly_detector import AnomalyDetector, generate_training_data
 
 class DataSimulator:
     def __init__(self):
-        self.anomaly_detector = AnomalyDetector()
+        self.anomaly_detector = AnomalyDetector().train(generate_training_data())
         self.ips = [f"192.168.1.{i}" for i in range(1, 10)]
         self.users = [f"user{i}@example.com" for i in range(1, 6)]
         self.pages = ["/", "/login", "/dashboard", "/profile", "/settings"]
@@ -46,7 +44,7 @@ class DataSimulator:
             "request_count": request_count,
             "login_attempts": login_attempts,
             "unique_pages": len(set(page_visits)),
-            "is_weekend": datetime.datetime.now().weekday() >= 5,
+            "is_weekend": int(datetime.datetime.now().weekday() >= 5),
             "hour_of_day": datetime.datetime.now().hour,
         }
         
